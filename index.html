@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>2026 AD Performance Log</title>
+    <style>
+        :root { --primary: #2c3e50; --secondary: #3498db; --accent: #e67e22; --bg: #f4f7f6; }
+        body { font-family: -apple-system, system-ui, sans-serif; background: var(--bg); color: #333; margin: 0; padding: 10px; padding-bottom: 50px; }
+        h1 { text-align: center; color: var(--primary); font-size: 1.4rem; margin: 15px 0 5px 0; }
+        
+        /* Stats Dashboard */
+        #stats-panel { background: #fff; padding: 15px; border-radius: 10px; margin-bottom: 15px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); position: sticky; top: 10px; z-index: 100; border: 1px solid var(--secondary); }
+        #stats-panel h2 { margin: 0 0 10px 0; font-size: 1rem; color: var(--primary); text-transform: uppercase; border-bottom: 1px solid #eee; }
+        .stats-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+        .stat-item { font-size: 0.85rem; font-weight: 600; }
+        .stat-count { color: var(--secondary); }
+
+        .month-sect { background: #fff; margin-bottom: 10px; border-radius: 10px; box-shadow: 0 2px 5px rgba(0,0,0,0.05); overflow: hidden; }
+        .month-header { background: var(--primary); color: white; padding: 15px; cursor: pointer; font-weight: bold; display: flex; justify-content: space-between; }
+        
+        .week-sect { border-bottom: 1px solid #eee; display: none; }
+        .week-header { background: #ecf0f1; padding: 12px; cursor: pointer; font-size: 0.95rem; font-weight: 600; display: flex; justify-content: space-between; }
+        
+        .days-container { display: none; padding: 5px 10px; background: #fff; border-top: 1px solid #ddd; }
+        .day-row { border-bottom: 1px solid #f0f0f0; padding: 15px 0; }
+        .day-label { font-weight: bold; color: var(--accent); margin-bottom: 10px; display: block; font-size: 1.1rem; }
+        
+        .check-grid { display: grid; grid-template-columns: 1fr; gap: 8px; }
+        .check-item { display: flex; align-items: center; background: #f9f9f9; padding: 12px; border-radius: 8px; border: 1px solid #eee; }
+        .check-item label { margin-left: 12px; font-size: 1rem; cursor: pointer; width: 100%; }
+        
+        input[type="checkbox"] { width: 24px; height: 24px; cursor: pointer; accent-color: var(--secondary); }
+        .show { display: block !important; }
+        .expand-icon::after { content: ' +'; }
+        .open > .expand-icon::after { content: ' −'; }
+    </style>
+</head>
+<body>
+
+<h1>2026 AD Performance Log</h1>
+
+<div id="stats-panel">
+    <h2>Running Totals</h2>
+    <div id="stats-grid" class="stats-grid"></div>
+</div>
+
+<div id="tracker-root"></div>
+
+<script>
+    const months = ["February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+    const activities = [
+        "F45 (HIIT)", "Walk", "Run", "Golf Practice", "Golf Lesson", 
+        "Peptides (Sub-Q)", "Vitamins", "Yoga", "Stretching", "Hamstring Stretches", "Tai Chi", "Dead Hangs", "Sumo Squats"
+    ];
+
+    const root = document.getElementById('tracker-root');
+    const statsGrid = document.getElementById('stats-grid');
+
+    // Initialize stats display
+    function updateStats() {
+        statsGrid.innerHTML = '';
+        activities.forEach(act => {
+            const count = Object.keys(localStorage).filter(key => key.includes(act.replace(/\s/g, '')) && localStorage.getItem(key) === 'true').length;
+            const statDiv = document.createElement('div');
+            statDiv.className = 'stat-item';
+            statDiv.innerHTML = `${act}: <span class="stat-count">${count}</span>`;
+            statsGrid.appendChild(statDiv);
+        });
+    }
+
+    months.forEach((monthName, mIdx) => {
+        const actualMonthIdx = mIdx + 1; // Starting with February
+        const mSect = document.createElement('div');
+        mSect.className = 'month-sect';
+        
+        const mHeader = document.createElement('div');
+        mHeader.className = 'month-header';
+        mHeader.innerHTML = `<span>${monthName}</span><span class="expand-icon"></span>`;
+        mHeader.onclick = () => {
+            mHeader.classList.toggle('open');
+            mSect.querySelectorAll('.week-sect').forEach(w => w.classList.toggle('show'));
+        };
+        mSect.appendChild(mHeader);
+
+        const lastDay = new Date(2026, actualMonthIdx + 1, 0).getDate();
+        let weekWrapper = null;
+        let daysCont = null;
+
+        for (let d = 1; d <= lastDay; d++) {
+            const dateObj = new Date(2026, actualMonthIdx, d);
+            const dayName = dateObj.toLocaleDateString('en-US', { weekday: 'long' });
+
+            if (d === 1 || dayName === "Sunday") {
+                weekWrapper = document.createElement('div');
+                weekWrapper.className = 'week-sect';
+                
+                const wHeader = document.createElement('div');
+                wHeader.className = 'week-header';
+                wHeader.innerHTML = `<span>Week of ${monthName} ${d}</span><span class="expand-icon"></span>`;
+                
+                const currentDaysCont = document.createElement('div');
+                currentDaysCont.className = 'days-container';
+                
+                wHeader.onclick = (e) => {
+                    e.stopPropagation();
+                    wHeader.classList.toggle('open');
+                    currentDaysCont.classList.toggle('show');
+                };
+
+                weekWrapper.appendChild(wHeader);
+                weekWrapper.appendChild(currentDaysCont);
+                mSect.appendChild(weekWrapper);
+                daysCont = currentDaysCont;
+            }
+
+            const dayRow = document.createElement('div');
+            dayRow.className = 'day-row';
+            dayRow.innerHTML = `<span class="day-label">${dayName}, ${monthName} ${d}</span>`;
+            
+            const grid = document.createElement('div');
+            grid.className = 'check-grid';
+
+            activities.forEach(act => {
+                const item = document.createElement('div');
+                item.className = 'check-item';
+                const storageId = `log26-${actualMonthIdx}-${d}-${act.replace(/\s/g, '')}`;
+                const isChecked = localStorage.getItem(storageId) === 'true' ? 'checked' : '';
+                
+                item.innerHTML = `
+                    <input type="checkbox" id="${storageId}" ${isChecked} onchange="saveState('${storageId}', this.checked)">
+                    <label for="${storageId}">${act}</label>
+                `;
+                grid.appendChild(item);
+            });
+
+            dayRow.appendChild(grid);
+            daysCont.appendChild(dayRow);
+        }
+        root.appendChild(mSect);
+    });
+
+    function saveState(id, val) {
+        localStorage.setItem(id, val);
+        updateStats();
+    }
+
+    // Load stats on first run
+    updateStats();
+</script>
+
+</body>
+</html>
