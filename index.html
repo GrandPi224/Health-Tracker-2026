@@ -27,8 +27,10 @@
         .day-label { font-weight: bold; color: var(--accent); margin-bottom: 10px; display: block; font-size: 1.1rem; }
         
         .check-grid { display: grid; grid-template-columns: 1fr; gap: 8px; }
-        .check-item { display: flex; align-items: center; background: #f9f9f9; padding: 12px; border-radius: 8px; border: 1px solid #eee; }
-        .check-item label { margin-left: 12px; font-size: 1rem; cursor: pointer; width: 100%; }
+        .check-item { display: flex; align-items: center; flex-wrap: wrap; background: #f9f9f9; padding: 12px; border-radius: 8px; border: 1px solid #eee; transition: background 0.2s, border-color 0.2s; }
+        .check-item.checked { background: #eafaf1; border-color: #27ae60; }
+        .check-item label { margin-left: 12px; font-size: 1rem; cursor: pointer; flex: 1; }
+        .timestamp { display: block; width: 100%; margin-left: 36px; margin-top: 4px; font-size: 0.78rem; color: #27ae60; font-style: italic; }
         
         input[type="checkbox"] { width: 24px; height: 24px; cursor: pointer; accent-color: var(--secondary); }
         .show { display: block !important; }
@@ -61,7 +63,10 @@
     function updateStats() {
         statsGrid.innerHTML = '';
         activities.forEach(act => {
-            const count = Object.keys(localStorage).filter(key => key.includes(act.replace(/\s/g, '')) && localStorage.getItem(key) === 'true').length;
+            const actKey = act.replace(/\s/g, '');
+            const count = Object.keys(localStorage).filter(key => 
+                key.includes(actKey) && !key.endsWith('-time') && localStorage.getItem(key) === 'true'
+            ).length;
             const statDiv = document.createElement('div');
             statDiv.className = 'stat-item';
             statDiv.innerHTML = `${act}: <span class="stat-count">${count}</span>`;
@@ -125,11 +130,16 @@
                 const item = document.createElement('div');
                 item.className = 'check-item';
                 const storageId = `log26-${actualMonthIdx}-${d}-${act.replace(/\s/g, '')}`;
-                const isChecked = localStorage.getItem(storageId) === 'true' ? 'checked' : '';
+                const timeKey = storageId + '-time';
+                const savedTime = localStorage.getItem(timeKey) || '';
+                const isChecked = localStorage.getItem(storageId) === 'true';
+                
+                if (isChecked) item.classList.add('checked');
                 
                 item.innerHTML = `
-                    <input type="checkbox" id="${storageId}" ${isChecked} onchange="saveState('${storageId}', this.checked)">
+                    <input type="checkbox" id="${storageId}" ${isChecked ? 'checked' : ''} onchange="saveState('${storageId}', this.checked, this)">
                     <label for="${storageId}">${act}</label>
+                    <span class="timestamp" id="ts-${storageId}">${savedTime ? '✓ ' + savedTime : ''}</span>
                 `;
                 grid.appendChild(item);
             });
@@ -140,8 +150,27 @@
         root.appendChild(mSect);
     });
 
-    function saveState(id, val) {
-        localStorage.setItem(id, val);
+    function saveState(id, val, checkbox) {
+        const timeKey = id + '-time';
+        const tsSpan = document.getElementById('ts-' + id);
+        const item = checkbox.closest('.check-item');
+        
+        if (val) {
+            const now = new Date();
+            const timeStr = now.toLocaleString('en-US', {
+                month: 'short', day: 'numeric', year: 'numeric',
+                hour: 'numeric', minute: '2-digit', second: '2-digit', hour12: true
+            });
+            localStorage.setItem(id, 'true');
+            localStorage.setItem(timeKey, timeStr);
+            if (tsSpan) tsSpan.textContent = '✓ ' + timeStr;
+            if (item) item.classList.add('checked');
+        } else {
+            localStorage.removeItem(id);
+            localStorage.removeItem(timeKey);
+            if (tsSpan) tsSpan.textContent = '';
+            if (item) item.classList.remove('checked');
+        }
         updateStats();
     }
 
