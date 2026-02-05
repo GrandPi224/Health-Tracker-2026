@@ -32,6 +32,10 @@
         .check-item label { margin-left: 12px; font-size: 1rem; cursor: pointer; flex: 1; }
         .timestamp { display: block; width: 100%; margin-left: 36px; margin-top: 4px; font-size: 0.78rem; color: #27ae60; font-style: italic; }
         
+        .extra-input { display: flex; align-items: center; margin-left: 10px; }
+        .extra-input input { width: 60px; padding: 6px 8px; border: 1px solid #ccc; border-radius: 5px; font-size: 0.9rem; text-align: center; }
+        .extra-input span { font-size: 0.8rem; color: #666; margin-left: 4px; }
+        
         input[type="checkbox"] { width: 24px; height: 24px; cursor: pointer; accent-color: var(--secondary); }
         .show { display: block !important; }
         .expand-icon::after { content: ' +'; }
@@ -53,8 +57,12 @@
     const months = ["February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
     const activities = [
         "F45 (HIIT)", "Walk", "Run", "Golf Practice", "Golf Lesson", 
-        "Peptides (Sub-Q)", "Vitamins", "Yoga", "Stretching", "Hamstring Stretches", "Tai Chi", "Dead Hangs", "Sumo Squats"
+        "Peptides (Sub-Q)", "Vitamins", "Yoga", "Stretching", "Hamstring Stretches", "Tai Chi", "Sauna", "Dead Hangs", "Sumo Squats"
     ];
+    
+    // Activities that need extra input fields
+    const milesActivities = ["Run"];
+    const timeActivities = ["Golf Practice", "Yoga", "Stretching", "Tai Chi", "Sauna", "Dead Hangs"];
 
     const root = document.getElementById('tracker-root');
     const statsGrid = document.getElementById('stats-grid');
@@ -65,11 +73,29 @@
         activities.forEach(act => {
             const actKey = act.replace(/\s/g, '');
             const count = Object.keys(localStorage).filter(key => 
-                key.includes(actKey) && !key.endsWith('-time') && localStorage.getItem(key) === 'true'
+                key.includes(actKey) && !key.endsWith('-time') && !key.endsWith('-miles') && !key.endsWith('-duration') && localStorage.getItem(key) === 'true'
             ).length;
+            
+            let extraStat = '';
+            if (milesActivities.includes(act)) {
+                const totalMiles = Object.keys(localStorage)
+                    .filter(key => key.includes(actKey) && key.endsWith('-miles'))
+                    .reduce((sum, key) => sum + (parseFloat(localStorage.getItem(key)) || 0), 0);
+                if (totalMiles > 0) extraStat = ` (${totalMiles.toFixed(1)} mi)`;
+            } else if (timeActivities.includes(act)) {
+                const totalMins = Object.keys(localStorage)
+                    .filter(key => key.includes(actKey) && key.endsWith('-duration'))
+                    .reduce((sum, key) => sum + (parseFloat(localStorage.getItem(key)) || 0), 0);
+                if (totalMins > 0) {
+                    const hrs = Math.floor(totalMins / 60);
+                    const mins = totalMins % 60;
+                    extraStat = hrs > 0 ? ` (${hrs}h ${mins}m)` : ` (${mins}m)`;
+                }
+            }
+            
             const statDiv = document.createElement('div');
             statDiv.className = 'stat-item';
-            statDiv.innerHTML = `${act}: <span class="stat-count">${count}</span>`;
+            statDiv.innerHTML = `${act}: <span class="stat-count">${count}${extraStat}</span>`;
             statsGrid.appendChild(statDiv);
         });
     }
@@ -89,14 +115,16 @@
         mSect.appendChild(mHeader);
 
         const lastDay = new Date(2026, actualMonthIdx + 1, 0).getDate();
+        // Start from Feb 5 for February, otherwise start from 1
+        const startDay = (actualMonthIdx === 1) ? 5 : 1;
         let weekWrapper = null;
         let daysCont = null;
 
-        for (let d = 1; d <= lastDay; d++) {
+        for (let d = startDay; d <= lastDay; d++) {
             const dateObj = new Date(2026, actualMonthIdx, d);
             const dayName = dateObj.toLocaleDateString('en-US', { weekday: 'long' });
 
-            if (d === 1 || dayName === "Sunday") {
+            if (d === startDay || dayName === "Sunday") {
                 weekWrapper = document.createElement('div');
                 weekWrapper.className = 'week-sect';
                 
@@ -136,9 +164,30 @@
                 
                 if (isChecked) item.classList.add('checked');
                 
+                // Check if this activity needs extra input
+                let extraInput = '';
+                if (milesActivities.includes(act)) {
+                    const milesKey = storageId + '-miles';
+                    const savedMiles = localStorage.getItem(milesKey) || '';
+                    extraInput = `<div class="extra-input">
+                        <input type="number" step="0.1" min="0" placeholder="0" value="${savedMiles}" 
+                               onchange="saveExtra('${milesKey}', this.value)" id="${milesKey}">
+                        <span>miles</span>
+                    </div>`;
+                } else if (timeActivities.includes(act)) {
+                    const durationKey = storageId + '-duration';
+                    const savedDuration = localStorage.getItem(durationKey) || '';
+                    extraInput = `<div class="extra-input">
+                        <input type="number" step="1" min="0" placeholder="0" value="${savedDuration}" 
+                               onchange="saveExtra('${durationKey}', this.value)" id="${durationKey}">
+                        <span>min</span>
+                    </div>`;
+                }
+                
                 item.innerHTML = `
                     <input type="checkbox" id="${storageId}" ${isChecked ? 'checked' : ''} onchange="saveState('${storageId}', this.checked, this)">
                     <label for="${storageId}">${act}</label>
+                    ${extraInput}
                     <span class="timestamp" id="ts-${storageId}">${savedTime ? '✓ ' + savedTime : ''}</span>
                 `;
                 grid.appendChild(item);
@@ -170,6 +219,15 @@
             localStorage.removeItem(timeKey);
             if (tsSpan) tsSpan.textContent = '';
             if (item) item.classList.remove('checked');
+        }
+        updateStats();
+    }
+    
+    function saveExtra(key, value) {
+        if (value && parseFloat(value) > 0) {
+            localStorage.setItem(key, value);
+        } else {
+            localStorage.removeItem(key);
         }
         updateStats();
     }
